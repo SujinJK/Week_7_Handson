@@ -29,9 +29,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from langgraph.checkpoint.sqlite import SqliteSaver
-from langgraph.types import Command
 
-from expense_agent import db, receipt
+from expense_agent import actions, db, receipt
 from expense_agent.graph import build_graph
 
 if sys.stdout.encoding.lower() != "utf-8":
@@ -87,7 +86,8 @@ def cmd_submit(args: argparse.Namespace) -> None:
     config = {"configurable": {"thread_id": expense_id}}
 
     initial_state = {"raw_input": args.text, "employee": args.employee, "expense_id": expense_id,
-                      "receipt_path": "", "receipt_hash": "", "receipt_for_extraction": True}
+                      "receipt_path": "", "receipt_hash": "", "receipt_for_extraction": True,
+                      "fields_confirmed": False}
     if args.receipt:
         saved_path = receipt.save_receipt(expense_id, args.receipt)
         initial_state["receipt_path"] = str(saved_path)
@@ -162,23 +162,15 @@ def cmd_submit(args: argparse.Namespace) -> None:
 
 
 def cmd_review(args: argparse.Namespace) -> None:
-    config = {"configurable": {"thread_id": args.expense_id}}
-
-    with SqliteSaver.from_conn_string(CHECKPOINT_DB) as checkpointer:
-        graph = build_graph().compile(checkpointer=checkpointer)
-
-        state = graph.get_state(config)
-        if not state.next:
-            print(f"Expense {args.expense_id} is not waiting for review "
-                  f"(already resolved, or does not exist).")
-            return
-
-        result = graph.invoke(
-            Command(resume={"approved": args.approve, "comment": args.comment or ""}),
-            config,
-        )
-
-    print(f"Expense {args.expense_id}: {result['decision']}")
+    """Delegates to actions.resolve_expense() -- the CLI has no need for a
+    live stream here (unlike cmd_submit), so there's no reason for this to
+    be anything other than the same call the dashboard's Approve/Reject
+    buttons make."""
+    result = actions.resolve_expense(args.expense_id, args.approve, args.comment or "")
+    if result["status"] == "error":
+        print(f"Expense {args.expense_id} {result['message']}")
+        return
+    print(f"Expense {args.expense_id}: {result['status']}")
 
 
 def cmd_status(args: argparse.Namespace) -> None:
@@ -187,17 +179,12 @@ def cmd_status(args: argparse.Namespace) -> None:
     because that context previously only existed in the `submit` process's
     now-closed terminal output; a manager reviewing it later (possibly a
     different person entirely) had no way to see it again before deciding."""
-    config = {"configurable": {"thread_id": args.expense_id}}
-    with SqliteSaver.from_conn_string(CHECKPOINT_DB) as checkpointer:
-        graph = build_graph().compile(checkpointer=checkpointer)
-        snapshot = graph.get_state(config)
-
-    if not snapshot.next:
+    values = actions.get_pending_details(args.expense_id)
+    if values is None:
         print(f"Expense {args.expense_id} is not currently pending review "
               f"(already resolved, or does not exist).")
         return
 
-    values = snapshot.values
     print(f"Expense {args.expense_id} -- pending review")
     print(f"  {values.get('employee')} -- ${values.get('amount', 0):.2f} ({values.get('category')})")
     print(f"  \"{values.get('description')}\"")

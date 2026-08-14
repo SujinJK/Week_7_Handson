@@ -64,6 +64,7 @@ class ExpenseState(TypedDict):
     receipt_path: str         # local path to a saved receipt file, or "" if none was attached
     receipt_hash: str         # sha-256 of the receipt file, or "" if none was attached
     receipt_for_extraction: bool  # True: Claude reads the receipt itself. False: proof only, extract from raw_input as usual
+    fields_confirmed: bool    # True: a human already confirmed amount/category/description -- skip re-extracting
 
 
 class ParsedExpense(BaseModel):
@@ -82,48 +83,65 @@ def recall_employee_context(state: ExpenseState) -> dict:
     return {"employee_note": long_term_memory.recall_note(state["employee"])}
 
 
-def extract(state: ExpenseState) -> dict:
-    """Turn either free-text input OR an uploaded receipt image/PDF into
-    structured fields -- Claude reads the receipt directly (verified
-    empirically against a real multimodal call, no OCR library involved)
-    when `receipt_path` is set and `receipt_for_extraction` is True; a
-    receipt can also be attached purely as proof without driving
-    extraction (`receipt_for_extraction=False`), in which case this falls
-    back to reading `raw_input` as text, same as before receipts existed.
+def extract_fields(employee: str, raw_input: str, employee_note: str = "",
+                    receipt_path: str = "", receipt_for_extraction: bool = True) -> ParsedExpense:
+    """The actual extraction logic -- turns either free-text input OR an
+    uploaded receipt image/PDF into structured fields. Claude reads the
+    receipt directly (verified empirically against a real multimodal call,
+    no OCR library involved) when `receipt_path` is set and
+    `receipt_for_extraction` is True; a receipt can also be attached purely
+    as proof without driving extraction, in which case this falls back to
+    reading `raw_input` as text, same as before receipts existed.
+
+    Standalone (not a node) so the dashboard's preview-before-submit step
+    can call it directly to show a human the AI's extraction *before* any
+    expense_id or graph run even exists -- `extract()` below is a thin
+    node wrapper around this for the normal (non-preview) path.
 
     If the model can't find an amount/category/description at all (e.g. a
     dollar amount got stripped out before this even ran -- see the
     shell-quoting warning in README.md), `with_structured_output` raises a
     raw Pydantic `ValidationError`, which is a multi-screen traceback, not
     something a non-technical user could act on. Caught here and re-raised
-    as a plain, readable message instead; `agent.py`'s `main()` catches
-    that at the top level so the CLI prints one clean line."""
-    context = f"\nWhat's known about this employee: {state['employee_note']}\n" if state.get("employee_note") else ""
+    as a plain, readable message instead."""
+    context = f"\nWhat's known about this employee: {employee_note}\n" if employee_note else ""
     category_line = f"Pick the closest category from: {', '.join(CATEGORIES)}.{context}"
 
-    use_receipt = bool(state.get("receipt_path")) and state.get("receipt_for_extraction", True)
+    use_receipt = bool(receipt_path) and receipt_for_extraction
     try:
         if use_receipt:
-            block = receipt.build_content_block(Path(state["receipt_path"]))
+            block = receipt.build_content_block(Path(receipt_path))
             message = HumanMessage(content=[
                 block,
                 {"type": "text", "text": f"Extract the expense details from this receipt, "
-                                          f"submitted by {state['employee']}. {category_line}"},
+                                          f"submitted by {employee}. {category_line}"},
             ])
-            parsed: ParsedExpense = _parser_llm.invoke([message])
-        else:
-            parsed: ParsedExpense = _parser_llm.invoke(
-                f"Extract the expense details from this submission by {state['employee']}:\n"
-                f"\"{state['raw_input']}\"\n"
-                f"{category_line}"
-            )
+            return _parser_llm.invoke([message])
+        return _parser_llm.invoke(
+            f"Extract the expense details from this submission by {employee}:\n"
+            f"\"{raw_input}\"\n"
+            f"{category_line}"
+        )
     except Exception as exc:
-        source = "the uploaded receipt" if use_receipt else f"\"{state['raw_input']}\""
+        source = "the uploaded receipt" if use_receipt else f"\"{raw_input}\""
         raise ValueError(
             f"Could not extract an amount/category/description from {source} -- "
             f"check it actually includes a clear dollar amount (a common text-input cause: a "
             f"shell mangling a '$' before Python ever saw it -- see README.md)."
         ) from exc
+
+
+def extract(state: ExpenseState) -> dict:
+    """Node wrapper around extract_fields() -- skipped entirely if a human
+    already confirmed the fields via the dashboard's preview-before-submit
+    flow (`fields_confirmed=True`), so the graph doesn't spend a second LLM
+    call re-deriving what a person already reviewed and corrected."""
+    if state.get("fields_confirmed"):
+        return {}
+    parsed = extract_fields(
+        state["employee"], state["raw_input"], state.get("employee_note", ""),
+        state.get("receipt_path", ""), state.get("receipt_for_extraction", True),
+    )
     return {"amount": parsed.amount, "category": parsed.category, "description": parsed.description}
 
 
