@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LangGraph Advanced &amp; Memory: Expense Approval Agent</title>
+<style>
+  @page { size: A4; margin: 20mm 16mm 22mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    color: #1f2430;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    margin: 0;
+  }
+  h1, h2, h3 { color: #12305c; font-weight: 700; }
+  h1 { font-size: 20pt; margin-bottom: 2px; }
+  .subtitle { color: #5a6472; font-size: 11pt; margin-top: 0; margin-bottom: 18px; }
+  h2 {
+    font-size: 13.5pt;
+    border-bottom: 2px solid #12305c;
+    padding-bottom: 4px;
+    margin-top: 26px;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 11.5pt; margin-top: 16px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 14px 0; page-break-inside: avoid; font-size: 9.3pt; }
+  th, td { border: 1px solid #cfd6e0; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #12305c; color: #ffffff; font-weight: 600; }
+  tr:nth-child(even) td { background: #f4f6f9; }
+  .callout {
+    background: #eef3fb; border-left: 4px solid #12305c;
+    padding: 10px 14px; margin: 12px 0; border-radius: 2px;
+  }
+  .callout.win { background: #e9f8ec; border-left-color: #2f8f4e; }
+  .callout.warn { background: #fdf3e3; border-left-color: #c78a1f; }
+  .metrics-row { display: flex; gap: 10px; margin: 14px 0; }
+  .metric-box {
+    flex: 1; border: 1px solid #cfd6e0; border-radius: 4px;
+    padding: 10px 12px; text-align: center; background: #fafbfc;
+  }
+  .metric-box .big { font-size: 15pt; font-weight: 700; color: #12305c; }
+  .metric-box .label { font-size: 8.5pt; color: #5a6472; margin-top: 2px; }
+  code {
+    background: #eef1f5; border: 1px solid #dde2e8; border-radius: 3px;
+    padding: 1px 5px; font-family: Consolas, "Courier New", monospace; font-size: 9pt;
+  }
+  pre {
+    background: #1f2430; color: #e5e9f0; border-radius: 4px; padding: 10px 12px;
+    font-family: Consolas, "Courier New", monospace; font-size: 8.3pt; line-height: 1.35;
+    overflow-x: auto; page-break-inside: avoid;
+  }
+  .diagram {
+    background: #f4f6f9; color: #1f2430; border: 1px solid #cfd6e0; border-radius: 4px;
+    padding: 10px 14px; font-family: Consolas, "Courier New", monospace; font-size: 7.6pt;
+    line-height: 1.3; white-space: pre; page-break-inside: avoid; overflow-x: auto;
+  }
+  .footer-note { color: #5a6472; font-size: 8.5pt; margin-top: 4px; }
+  .section-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>LangGraph Advanced &amp; Memory: Expense Approval Agent</h1>
+<p class="subtitle">Extends the Week 6 expense agent with long-term memory, a second subgraph, receipt reading, and a web dashboard &nbsp;|&nbsp; Prepared 2026-08-14</p>
+
+<div class="callout win">
+<strong>Bottom line:</strong> the agent now genuinely remembers employees across completely separate expenses and program runs &mdash; not a simulated memory, but a note that measurably <em>consolidates</em> new information into itself rather than just appending. Every capability below was confirmed by actually running it, including the dashboard's login through an automated headless test, not by reading the code and assuming it works.
+</div>
+
+<div class="metrics-row">
+  <div class="metric-box"><div class="big">3 memory types</div><div class="label">semantic, episodic, procedural &mdash; each verified separately</div></div>
+  <div class="metric-box"><div class="big">2 subgraphs</div><div class="label">assessment + notify, composed in one parent graph</div></div>
+  <div class="metric-box"><div class="big">53 tests</div><div class="label">all passing, covering every piece of logic that doesn't need a live LLM call</div></div>
+</div>
+
+<h2>1. What this project is</h2>
+<p>The Week 6 expense agent could pause mid-decision and wait for a human, even across the program being switched off entirely &mdash; but it had no memory beyond one expense. This project adds what Week 6's own documentation named as deliberately left out: memory that survives across every expense an employee has ever submitted, a second independent sub-process composed alongside the first, and (by request, beyond the original scope) receipt-photo reading, a hash-based duplicate check, and a web dashboard with role-based logins.</p>
+
+<h2>2. Three kinds of memory, each verified differently</h2>
+<table>
+<tr><th style="width:16%">Type</th><th style="width:40%">What it is</th><th>How it was actually verified</th></tr>
+<tr><td><strong>Semantic</strong></td><td>One evolving note per employee, rewritten in place, never appended</td><td>Submitted two different expenses for the same employee across two separate program runs; confirmed the note afterward genuinely <em>merged</em> both into one coherent sentence, not two notes stapled together</td></tr>
+<tr><td><strong>Episodic</strong></td><td>Specific memorable incidents &mdash; most expenses produce none at all</td><td>Confirmed a routine auto-approved expense produced zero memories, and a flagged/unusual one produced exactly one, in the real pipeline</td></tr>
+<tr><td><strong>Procedural</strong></td><td>A rule a manager writes by hand &mdash; can only push toward review, never away from it</td><td>Added a rule for one employee, confirmed it forced a normally-automatic expense into review, confirmed a <em>different</em> employee was unaffected, then removed the rule and confirmed enforcement genuinely stopped</td></tr>
+</table>
+
+<h2>3. Workflow</h2>
+<div class="diagram">START -> assessment (SUBGRAPH 1)
+              recall_employee_context -> extract -> check_duplicate -> policy_check/flag_duplicate -> check_standing_instructions
+           -> needs_review?
+                 yes -> approval_gate (pauses; shows reviewer the employee's note + any standing-instruction reason)
+                 no  -> (skip straight to record)
+           -> record -> update_employee_memory (updates the note, may record an episode)
+           -> notify (SUBGRAPH 2): compose_message -> deliver_message -> log_delivery
+           -> END</div>
+<p class="footer-note">Regenerated and verified against the real compiled graph objects via <code>print_graph.py</code> &mdash; not a hand-drawn diagram that could drift from the code.</p>
+
+<h2>4. What was added beyond the core memory/subgraph checkpoint</h2>
+<ul>
+  <li><strong>Receipt reading</strong> &mdash; the model reads an uploaded photo or PDF of a receipt directly, no separate text-recognition software. Verified against two realistic fake receipts (an itemized restaurant bill with tax/tip/masked card, and a rideshare trip receipt): correctly picked out the actual total from a busy multi-line document, not just the first dollar figure on the page.</li>
+  <li><strong>Hash-based duplicate detection</strong> &mdash; catches the exact same receipt file re-used, independent of what amount/category was typed alongside it. This came directly from building the dashboard: once photo receipts were possible, the old "same amount+category+day" check alone wasn't enough. Verified: the identical receipt file, re-submitted under a <em>different employee</em> entirely, was still correctly flagged.</li>
+  <li><strong>Preview-before-submit</strong> &mdash; a human sees the AI's extracted amount/category/description and can correct it before anything is recorded. Verified: a manually corrected amount was the value actually saved, not silently overwritten by a second AI pass.</li>
+  <li><strong>Web dashboard with role-based logins</strong> &mdash; verified through Streamlit's own automated headless testing tool, not by reading the button code: manager credentials produce exactly 6 sections, employee credentials produce exactly 1, wrong credentials are rejected outright.</li>
+</ul>
+
+<div class="section-break"></div>
+<h2>5. Policy rules (unchanged from Week 6)</h2>
+<table>
+<tr><th>Category</th><th>Auto-approve under</th><th>Always needs review</th></tr>
+<tr><td>Meals</td><td>$50</td><td>no</td></tr>
+<tr><td>Travel</td><td>$500</td><td>no</td></tr>
+<tr><td>Software</td><td>$200</td><td>no</td></tr>
+<tr><td>Office supplies</td><td>$100</td><td>no</td></tr>
+<tr><td>Client entertainment</td><td>&mdash;</td><td><strong>yes, always</strong></td></tr>
+<tr><td>Other (fallback)</td><td>$25</td><td>no</td></tr>
+</table>
+<p>Memory is context, not authority: neither the semantic note nor episodic memories ever change what the dollar-amount rules above actually decide. Procedural memory (manager rules) is the one deliberate exception, and only in one direction &mdash; it can force a human to look at something, never let something skip review that normally wouldn't.</p>
+
+<h2>6. Methodology: verify before building, not debug after</h2>
+<div class="callout">
+Nearly every risky assumption in this project &mdash; how a memory library's "existing memory" input should be shaped, whether a routine event really produces zero memories, how a multi-part live-streaming response is structured, whether reading a receipt image works combined with structured output &mdash; was checked with a small, disposable test script <em>before</em> being written into real code, not discovered by shipping something broken and debugging it afterward. Only one real bug was hit live: a pre-existing database file from earlier testing didn't have a newly-added column, since a "create table if missing" instruction doesn't retroactively add a column to a table that already exists. Fixed with an explicit, safely-repeatable migration step.
+</div>
+
+<h2>7. What's not done, and why</h2>
+<ul>
+  <li>A guided conversational "chat" tab in the dashboard &mdash; the existing preview-then-confirm form already covers the same capability; a chat interface on top would be presentation polish, not new capability.</li>
+  <li>Editing or deleting an individual episodic memory once recorded &mdash; only manager-written rules can be removed.</li>
+  <li>Real email/message delivery &mdash; the "notify" step currently prints what it would have sent; it's structured so a real integration could slot in without touching anything else.</li>
+  <li>Individual dashboard accounts &mdash; logins are a shared password per role (manager/employee), fine for a local learning project, not for a real deployment.</li>
+  <li>The multi-agent "supervisor" pattern itself, actually built &mdash; deliberately sketched on paper only (see the separate supervisor sketch document), since this project is one self-contained agent and a router only earns its complexity with real specialists to route to.</li>
+</ul>
+
+<h2>8. Recommendation</h2>
+<div class="callout win">
+The memory, dual-subgraph, and receipt-reading capabilities are solid and genuinely verified &mdash; suitable to demo live. Before any real-world use: replace hard-coded policy limits with a configurable source, add real per-person dashboard authentication, and wire up actual notification delivery in place of the current print statement.
+</div>
+
+</body>
+</html>

@@ -1,0 +1,65 @@
+What this project is, in plain words
+Last time, we built an office expense-approval agent that could pause itself mid-decision
+and wait for a human, even across the program being switched off entirely. This time we
+extended that same agent (not a rebuild) with the piece it was deliberately missing before:
+memory that survives past a single expense. Before, the agent had no idea it had ever met an
+employee before -- every submission started from zero. Now it remembers.
+
+What "remembering" actually means here -- three different kinds, on purpose
+We didn't just bolt on "the AI remembers stuff." We built three genuinely different kinds of
+memory, because a real office would need all three for different reasons:
+1. A running note per employee (semantic memory) -- one evolving paragraph that gets rewritten
+   every time, not appended to. Submit two expenses for the same person and the note genuinely
+   merges both into one coherent summary, the same way a coworker who'd handled someone's
+   expenses for months would describe them in one sentence, not read you a list.
+2. Specific memorable incidents (episodic memory) -- most expenses are boring and forgettable
+   on purpose; only the unusual ones (flagged as a possible duplicate, needed extra scrutiny)
+   get remembered as a distinct incident. We proved this by testing both sides: a routine $10
+   coffee produced zero memories, and a flagged incident produced exactly one.
+3. Rules a manager writes by hand (procedural memory) -- "always double-check this person's
+   software purchases." This is the one kind of memory the AI never writes itself, and it can
+   only ever make the agent MORE cautious, never less -- it can force a human to look at
+   something, but it can never let something skip review that normally wouldn't.
+
+Two other things we added
+- A second independent "notify" step, bolted onto the first "figure out what to do" step from
+  before -- confirming a flowchart can genuinely contain other flowcharts, plural, not just one.
+- The agent can now read an uploaded photo or PDF of an actual receipt directly and pull out
+  the amount and category itself -- no separate text-recognition software involved, the same AI
+  model just looks at the image.
+
+A feature that came from actually using the thing, not from a checklist
+Building a small web dashboard so a manager could click "approve" instead of typing commands
+exposed a real gap: with photo receipts now possible, someone could accidentally upload the
+exact same receipt twice under a different description and it would sail through, since our
+old duplicate check only compared the typed-out amount and category. Fixed by also comparing
+the uploaded file itself byte-for-byte -- catches the same physical receipt being reused, even
+if the amount or category typed alongside it doesn't match anything suspicious on its own.
+
+What got proven, not just built
+Every claim in this summary was checked by actually running the thing, not by reading the code
+and assuming it worked:
+- Submitted two different expenses for the same person, in two genuinely separate program runs,
+  and confirmed the note afterward actually blended both into one summary, not two notes bolted
+  together.
+- Confirmed a routine expense produces no specific memory and a flagged one does, in the real
+  pipeline, not a toy example.
+- Added a manager's rule for one person, confirmed it forced a normally-automatic expense into
+  review, confirmed it did NOT affect a different person, then removed the rule and confirmed
+  enforcement genuinely stopped.
+- Fed the AI two realistic fake receipts (an itemized restaurant bill with tax, tip, and a
+  masked card number; a rideshare trip receipt) and confirmed it correctly picked out the
+  actual total from a busy document, not just the first dollar sign it saw.
+- Logged into the web dashboard as a manager and separately as an employee, through an
+  automated testing tool built for exactly this, and confirmed the manager genuinely sees six
+  sections while the employee genuinely sees only one -- not assumed from reading the button
+  code.
+
+What this doesn't prove
+None of this is a real deployment-ready tool. The spending rules are hard-coded rather than
+configurable by someone non-technical, the dashboard's login is a shared password per role
+rather than individual accounts, and nothing here actually emails or messages anyone -- the
+"notify" step currently just prints what it would have sent. Those were left out on purpose to
+keep the focus on the actual skill being learned: memory that survives, composed sub-processes,
+and a written plan for how this would eventually grow into a team of cooperating agents rather
+than one -- not on shipping a finished company tool.
