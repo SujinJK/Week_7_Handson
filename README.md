@@ -102,7 +102,7 @@ Week_7_Handson/
 │   ├── print_graph.py                  # regenerate/verify the diagram above
 │   ├── expenses.db, memory.sqlite, checkpoints.sqlite, receipts/   # generated, gitignored
 │   └── tests/                          # 53 tests, see "Testing" below
-├── sample_receipts/            # a synthetic test receipt for trying the upload flow
+├── sample_receipts/            # two fake but realistic receipts (restaurant, rideshare) for trying the upload flow
 ├── SUPERVISOR_SKETCH.md        # the checkpoint's supervisor/handoff sketch
 ├── requirements.txt, requirements-dev.txt, pytest.ini
 ├── .env.example
@@ -126,7 +126,7 @@ cp .env.example .env                  # then add your real ANTHROPIC_API_KEY
 ```bash
 python -m expense_agent.agent submit 'Coffee with the team, $12, meals' --employee alex
 python -m expense_agent.agent submit 'Taxi to the airport, $60, travel' --employee alex --stream-tokens
-python -m expense_agent.agent submit "" --employee sam --receipt sample_receipts/test_receipt.pdf
+python -m expense_agent.agent submit "" --employee sam --receipt sample_receipts/restaurant_receipt.pdf
 python -m expense_agent.agent status <expense_id>
 python -m expense_agent.agent review <expense_id> --approve --comment "..."
 python -m expense_agent.agent list --pending
@@ -192,7 +192,8 @@ See [`SUPERVISOR_SKETCH.md`](SUPERVISOR_SKETCH.md) — a topology diagram, an ex
 - Episodic memory, verified to produce zero episodes for routine auto-approved expenses and exactly one for a distinctive event (a standing-instruction override), in the real pipeline, not just in isolation.
 - Procedural memory, verified end-to-end: an instruction forced review on an expense that would otherwise auto-approve, was correctly shown to the reviewer, didn't leak to a different employee, and stopped applying once removed.
 - Two independent composed subgraphs (`assessment`, `notify`), matching `print_graph.py`'s output against the hand-drawn diagram above exactly.
-- Receipt parsing, verified against a real synthetic PDF: correct extraction with zero text input given at all.
+- Receipt parsing, verified against two realistic fake receipts (an itemized restaurant bill with tax/tip/masked-card payment, and a rideshare trip receipt) — correctly picked the actual TOTAL out of a busy document with multiple line items and a subtotal, not just read the first dollar amount on the page, with zero text input given at all.
+- Dashboard login, verified through Streamlit's own headless test harness (`streamlit.testing.v1.AppTest`), not just by reading the code: manager credentials produce exactly 6 tabs, employee credentials produce exactly 1, and wrong credentials are rejected with no role granted.
 - Hash-based duplicate detection, verified to catch the same receipt file re-uploaded under a **different employee** — proof it's independent of the amount/category/employee check.
 - Preview-before-submit, verified: a human-corrected amount ($25 instead of the AI's original $18 read) was the value actually recorded, not silently re-extracted.
 - Token-by-token streaming (`--stream-tokens`), verified showing live JSON fragments for both `extract` and the memory managers' internal calls — including confirming, from a real error traceback and from `subgraphs=True` streaming output, that `create_memory_manager` is itself implemented as its own compiled LangGraph graph.

@@ -10,7 +10,7 @@ brand new process, reopens that same file, and resumes the exact run.
 
 Usage (run from the repo root):
     python -m expense_agent.agent submit "Dinner with client, $145, client entertainment"
-    python -m expense_agent.agent submit "" --employee alex --receipt sample_receipts/test_receipt.pdf
+    python -m expense_agent.agent submit "" --employee alex --receipt sample_receipts/restaurant_receipt.pdf
     python -m expense_agent.agent status <expense_id>
     python -m expense_agent.agent review <expense_id> --approve --comment "OK, within Q3 budget"
     python -m expense_agent.agent review <expense_id> --reject --comment "Over policy, resubmit under $50"
