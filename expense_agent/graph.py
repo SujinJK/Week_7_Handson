@@ -36,7 +36,7 @@ from typing import Literal
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from expense_agent import db, long_term_memory
+from expense_agent import db, episodic_memory, long_term_memory
 from expense_agent.assessment_graph import ExpenseState, build_assessment_graph
 from expense_agent.notify_graph import build_notify_graph
 
@@ -52,6 +52,10 @@ def approval_gate(state: ExpenseState) -> dict:
     it needs to make the call, without re-deriving it from raw_input.
     Includes the employee's long-term note, so a human reviewer gets the
     same context `extract` already had when it read the submission."""
+    db.mark_pending(
+        state["expense_id"], state["employee"], state["amount"],
+        state["category"], state["description"],
+    )
     verdict = interrupt({
         "expense_id": state["expense_id"],
         "employee": state["employee"],
@@ -60,6 +64,7 @@ def approval_gate(state: ExpenseState) -> dict:
         "description": state["description"],
         "duplicate_of": state.get("duplicate_of", ""),
         "employee_note": state.get("employee_note", ""),
+        "standing_instruction": state.get("standing_instruction", ""),
         "question": "Approve this expense?",
     })
     approved = bool(verdict.get("approved"))
@@ -78,21 +83,32 @@ def record(state: ExpenseState) -> dict:
         description=state["description"],
         decision=state["decision"],
         reviewer_comment=state.get("reviewer_comment", ""),
+        receipt_hash=state.get("receipt_hash", ""),
     )
+    db.clear_pending(state["expense_id"])
     return {}
 
 
 def update_employee_memory(state: ExpenseState) -> dict:
-    """LLM call: folds this expense's outcome into the employee's evolving
-    long-term note (see long_term_memory.py). Runs after `record`, so the
-    note only ever reflects *decided* outcomes, never a still-pending one."""
+    """Two LLM calls: folds this expense's outcome into the employee's
+    evolving semantic note (long_term_memory.py), AND separately asks
+    episodic memory whether this specific event is distinctive enough to
+    remember on its own (episodic_memory.py) -- most expenses aren't, and
+    produce no episode at all. Runs after `record`, so both memories only
+    ever reflect *decided* outcomes, never a still-pending one. Uses the
+    expense's own database id as the episode's identity, not a guessed
+    date -- see episodic_memory.py's own note on why."""
     event = (
         f"{state['employee']} submitted a ${state['amount']:.2f} {state['category']} "
-        f"expense ({state['description']}), which was {state['decision']}."
+        f"expense ({state['description']}, id {state['expense_id']}), which was {state['decision']}."
     )
     if state.get("duplicate_of"):
-        event += f" It was flagged as a possible duplicate of an earlier expense."
+        event += f" It was flagged as a possible duplicate of expense {state['duplicate_of']}."
+    if state.get("standing_instruction"):
+        event += f" It was flagged by a standing instruction: {state['standing_instruction']}"
+
     new_note = long_term_memory.update_note(state["employee"], event)
+    episodic_memory.record_episode_if_notable(state["employee"], event)
     return {"employee_note": new_note}
 
 

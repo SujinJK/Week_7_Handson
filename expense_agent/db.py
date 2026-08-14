@@ -40,6 +40,27 @@ def _connect() -> sqlite3.Connection:
             created_at      TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    # `CREATE TABLE IF NOT EXISTS` only creates the table on a brand-new
+    # database file -- it does nothing to a `ledger` table that already
+    # exists from before `receipt_hash` was added to the schema, so a
+    # pre-existing expenses.db needs the column added explicitly. SQLite
+    # has no `ADD COLUMN IF NOT EXISTS`, so the standard idiom is: try, and
+    # ignore the specific "duplicate column" error if it's already there.
+    try:
+        conn.execute("ALTER TABLE ledger ADD COLUMN receipt_hash TEXT")
+    except sqlite3.OperationalError as exc:
+        if "duplicate column" not in str(exc):
+            raise
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS pending_reviews (
+            expense_id  TEXT PRIMARY KEY,
+            employee    TEXT,
+            amount      REAL,
+            category    TEXT,
+            description TEXT,
+            created_at  TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS notifications (
             expense_id  TEXT,
@@ -80,17 +101,74 @@ def find_recent_duplicate(employee: str, amount: float, category: str, expense_i
     return row[0] if row else None
 
 
+def find_duplicate_receipt(receipt_hash: str, expense_id: str) -> str | None:
+    """Returns the expense_id of an earlier expense that used the exact
+    same receipt FILE (by content hash), regardless of amount/category/day
+    -- catches literally re-uploading the same receipt, independent of
+    db.find_recent_duplicate's same-day/same-amount/same-category check."""
+    if not receipt_hash:
+        return None
+    conn = _connect()
+    row = conn.execute(
+        """SELECT expense_id FROM ledger
+           WHERE receipt_hash = ? AND expense_id != ?
+           LIMIT 1""",
+        (receipt_hash, expense_id),
+    ).fetchone()
+    conn.close()
+    return row[0] if row else None
+
+
 def record_expense(expense_id: str, employee: str, amount: float, category: str,
-                    description: str, decision: str, reviewer_comment: str = "") -> None:
+                    description: str, decision: str, reviewer_comment: str = "",
+                    receipt_hash: str = "") -> None:
     conn = _connect()
     conn.execute(
         """INSERT OR REPLACE INTO ledger
-           (expense_id, employee, amount, category, description, decision, reviewer_comment)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        (expense_id, employee, amount, category, description, decision, reviewer_comment),
+           (expense_id, employee, amount, category, description, decision, reviewer_comment, receipt_hash)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (expense_id, employee, amount, category, description, decision, reviewer_comment, receipt_hash),
     )
     conn.commit()
     conn.close()
+
+
+def mark_pending(expense_id: str, employee: str, amount: float, category: str, description: str) -> None:
+    """Records that an expense is currently paused at approval_gate, waiting
+    on a human. Safe to call more than once for the same expense_id --
+    LangGraph re-runs a node's code from the top when a paused run resumes,
+    so the code before `interrupt()` (including this call) genuinely
+    executes twice for the same expense in normal operation, not just once
+    (confirmed empirically, not assumed)."""
+    conn = _connect()
+    conn.execute(
+        """INSERT OR REPLACE INTO pending_reviews
+           (expense_id, employee, amount, category, description)
+           VALUES (?, ?, ?, ?, ?)""",
+        (expense_id, employee, amount, category, description),
+    )
+    conn.commit()
+    conn.close()
+
+
+def clear_pending(expense_id: str) -> None:
+    """Called by `record()`, which every expense passes through exactly
+    once, decided one way or another -- removes it from the pending list
+    regardless of whether it got here via auto-decision or human review."""
+    conn = _connect()
+    conn.execute("DELETE FROM pending_reviews WHERE expense_id = ?", (expense_id,))
+    conn.commit()
+    conn.close()
+
+
+def list_pending() -> list[tuple]:
+    conn = _connect()
+    rows = conn.execute(
+        """SELECT expense_id, employee, amount, category, description, created_at
+           FROM pending_reviews ORDER BY created_at ASC"""
+    ).fetchall()
+    conn.close()
+    return rows
 
 
 def log_notification(expense_id: str, employee: str, message: str) -> None:
