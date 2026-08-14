@@ -4,139 +4,228 @@
 <meta charset="UTF-8">
 <title>LangGraph Advanced &amp; Memory: Expense Approval Agent</title>
 <style>
-  @page { size: A4; margin: 20mm 16mm 22mm 16mm; }
+  @page { size: A4; margin: 16mm 14mm 18mm 14mm; }
   * { box-sizing: border-box; }
   body {
     font-family: "Segoe UI", Calibri, Arial, sans-serif;
-    color: #1f2430;
-    font-size: 10.5pt;
-    line-height: 1.5;
+    color: #0b0b0b;
+    font-size: 10pt;
+    line-height: 1.45;
     margin: 0;
+    background: #f9f9f7;
   }
-  h1, h2, h3 { color: #12305c; font-weight: 700; }
-  h1 { font-size: 20pt; margin-bottom: 2px; }
-  .subtitle { color: #5a6472; font-size: 11pt; margin-top: 0; margin-bottom: 18px; }
+  h1, h2 { color: #0b0b0b; font-weight: 700; }
+  h1 { font-size: 19pt; margin: 0 0 2px 0; }
+  .subtitle { color: #52514e; font-size: 10.5pt; margin: 0 0 14px 0; }
   h2 {
-    font-size: 13.5pt;
-    border-bottom: 2px solid #12305c;
-    padding-bottom: 4px;
-    margin-top: 26px;
-    page-break-after: avoid;
+    font-size: 12.5pt; margin: 22px 0 10px 0; padding-bottom: 4px;
+    border-bottom: 2px solid #0b0b0b; page-break-after: avoid;
   }
-  h3 { font-size: 11.5pt; margin-top: 16px; page-break-after: avoid; }
-  p { margin: 6px 0; }
-  ul, ol { margin: 6px 0; padding-left: 20px; }
-  li { margin-bottom: 3px; }
-  table { border-collapse: collapse; width: 100%; margin: 10px 0 14px 0; page-break-inside: avoid; font-size: 9.3pt; }
-  th, td { border: 1px solid #cfd6e0; padding: 5px 8px; text-align: left; vertical-align: top; }
-  th { background: #12305c; color: #ffffff; font-weight: 600; }
-  tr:nth-child(even) td { background: #f4f6f9; }
-  .callout {
-    background: #eef3fb; border-left: 4px solid #12305c;
-    padding: 10px 14px; margin: 12px 0; border-radius: 2px;
-  }
-  .callout.win { background: #e9f8ec; border-left-color: #2f8f4e; }
-  .callout.warn { background: #fdf3e3; border-left-color: #c78a1f; }
-  .metrics-row { display: flex; gap: 10px; margin: 14px 0; }
-  .metric-box {
-    flex: 1; border: 1px solid #cfd6e0; border-radius: 4px;
-    padding: 10px 12px; text-align: center; background: #fafbfc;
-  }
-  .metric-box .big { font-size: 15pt; font-weight: 700; color: #12305c; }
-  .metric-box .label { font-size: 8.5pt; color: #5a6472; margin-top: 2px; }
-  code {
-    background: #eef1f5; border: 1px solid #dde2e8; border-radius: 3px;
-    padding: 1px 5px; font-family: Consolas, "Courier New", monospace; font-size: 9pt;
-  }
-  pre {
-    background: #1f2430; color: #e5e9f0; border-radius: 4px; padding: 10px 12px;
-    font-family: Consolas, "Courier New", monospace; font-size: 8.3pt; line-height: 1.35;
-    overflow-x: auto; page-break-inside: avoid;
-  }
-  .diagram {
-    background: #f4f6f9; color: #1f2430; border: 1px solid #cfd6e0; border-radius: 4px;
-    padding: 10px 14px; font-family: Consolas, "Courier New", monospace; font-size: 7.6pt;
-    line-height: 1.3; white-space: pre; page-break-inside: avoid; overflow-x: auto;
-  }
-  .footer-note { color: #5a6472; font-size: 8.5pt; margin-top: 4px; }
+  p { margin: 4px 0; }
   .section-break { page-break-before: always; }
+
+  /* ---- stat tiles ---- */
+  .stats { display: flex; gap: 8px; margin: 10px 0 4px 0; }
+  .stat { flex: 1; background: #fcfcfb; border: 1px solid #e1e0d9; border-radius: 6px; padding: 10px; text-align: center; }
+  .stat .v { font-size: 16pt; font-weight: 700; color: #2a78d6; }
+  .stat .l { font-size: 8pt; color: #52514e; margin-top: 2px; }
+
+  /* ---- bottom-line callout ---- */
+  .callout { background: #eaf4ea; border-left: 4px solid #0ca30c; border-radius: 3px; padding: 8px 12px; margin: 10px 0; font-size: 9.5pt; }
+  .callout.note { background: #fcfcfb; border-left-color: #898781; }
+  .callout.action { background: #eaf1fb; border-left-color: #2a78d6; }
+
+  /* ---- flowchart ---- */
+  .flow { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 10px 0; page-break-inside: avoid; }
+  .pill { background: #0b0b0b; color: #fff; border-radius: 20px; padding: 4px 18px; font-size: 8.5pt; font-weight: 700; letter-spacing: 0.5px; }
+  .arrow { width: 2px; height: 10px; background: #c3c2b7; position: relative; }
+  .arrow::after { content: ""; position: absolute; left: -3px; bottom: -1px; border: 4px solid transparent; border-top-color: #c3c2b7; }
+  .node { width: 100%; max-width: 480px; border-radius: 6px; border: 1px solid #e1e0d9; background: #fcfcfb; padding: 7px 12px; display: flex; align-items: center; gap: 8px; }
+  .node .icon { font-size: 12pt; width: 18px; text-align: center; flex-shrink: 0; }
+  .node .txt b { font-size: 9.3pt; }
+  .node .txt span { display: block; font-size: 8pt; color: #52514e; }
+  .node-logic { border-left: 4px solid #2a78d6; }
+  .node-llm { border-left: 4px solid #1baf7a; }
+  .node-pause { border-left: 4px solid #fab219; background: #fef8ea; }
+
+  .subgraph { width: 100%; max-width: 480px; border: 1.5px dashed #9085e9; border-radius: 8px; padding: 8px; background: #f6f5fd; }
+  .subgraph .tag { font-size: 7.5pt; font-weight: 700; color: #4a3aa7; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: block; }
+  .mini-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+  .chip { border-radius: 4px; padding: 4px 7px; font-size: 7.6pt; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+  .chip-logic { background: #eaf1fb; color: #184f95; border-color: #cde2fb; }
+  .chip-llm { background: #e6f7f0; color: #0d6b4a; border-color: #b8ecd6; }
+  .chip-arrow { color: #c3c2b7; font-size: 8.5pt; }
+  .branch-note { font-size: 7.3pt; color: #52514e; margin: 2px 0 2px 4px; font-style: italic; }
+
+  .branch-row { display: flex; gap: 10px; width: 100%; max-width: 480px; align-items: stretch; }
+  .branch-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .branch-label { font-size: 7.5pt; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+  .branch-label.yes { background: #fef0e0; color: #c98500; }
+  .branch-label.no { background: #eef2ea; color: #52514e; }
+
+  /* ---- memory cards ---- */
+  .mem-row { display: flex; gap: 8px; margin: 10px 0; }
+  .mem-card { flex: 1; border-radius: 6px; padding: 10px; border: 1px solid #e1e0d9; }
+  .mem-card h3 { margin: 0 0 4px 0; font-size: 9.8pt; display: flex; align-items: center; gap: 5px; }
+  .mem-card p { font-size: 8.3pt; color: #33322f; margin: 3px 0; }
+  .mem-card .proof { font-size: 7.6pt; color: #52514e; border-top: 1px solid rgba(0,0,0,0.08); margin-top: 6px; padding-top: 5px; }
+  .mem-semantic { background: #eaf1fb; }
+  .mem-episodic { background: #e6f7f0; }
+  .mem-procedural { background: #fdeee6; }
+
+  /* ---- bar chart ---- */
+  .barchart { margin: 8px 0; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .bar-cat { width: 118px; font-size: 8.3pt; text-align: right; flex-shrink: 0; color: #33322f; }
+  .bar-track { flex: 1; background: #eeede8; border-radius: 3px; height: 16px; position: relative; overflow: visible; }
+  .bar-fill { height: 100%; border-radius: 3px 0 0 3px; display: flex; align-items: center; }
+  .bar-fill.always { width: 100%; background: repeating-linear-gradient(45deg, #fab219, #fab219 4px, #fcd47a 4px, #fcd47a 8px); border-radius: 3px; }
+  .bar-val { font-size: 7.8pt; font-weight: 700; color: #0b0b0b; margin-left: 6px; white-space: nowrap; }
+
+  .mem-row, .barchart, .stats { page-break-inside: avoid; }
+  h2 + .mem-row, h2 + .barchart { page-break-before: avoid; }
+
+  /* ---- checklist ---- */
+  .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin: 8px 0; page-break-inside: avoid; }
+  .check-item { font-size: 8.6pt; display: flex; gap: 6px; align-items: flex-start; }
+  .check-item .ok { color: #0ca30c; font-weight: 700; flex-shrink: 0; }
+  .notdone-list { font-size: 8.6pt; color: #52514e; margin: 6px 0; padding-left: 16px; }
+  .notdone-list li { margin-bottom: 3px; }
+
+  .footer-note { color: #898781; font-size: 7.6pt; margin-top: 3px; }
 </style>
 </head>
 <body>
 
 <h1>LangGraph Advanced &amp; Memory: Expense Approval Agent</h1>
-<p class="subtitle">Extends the Week 6 expense agent with long-term memory, a second subgraph, receipt reading, and a web dashboard &nbsp;|&nbsp; Prepared 2026-08-14</p>
+<p class="subtitle">Extends Week 6 with long-term memory, a second subgraph, receipt reading, and a web dashboard &nbsp;|&nbsp; 2026-08-14</p>
 
-<div class="callout win">
-<strong>Bottom line:</strong> the agent now genuinely remembers employees across completely separate expenses and program runs &mdash; not a simulated memory, but a note that measurably <em>consolidates</em> new information into itself rather than just appending. Every capability below was confirmed by actually running it, including the dashboard's login through an automated headless test, not by reading the code and assuming it works.
+<div class="stats">
+  <div class="stat"><div class="v">3</div><div class="l">memory types, each verified separately</div></div>
+  <div class="stat"><div class="v">2</div><div class="l">composed subgraphs</div></div>
+  <div class="stat"><div class="v">53 / 53</div><div class="l">tests passing</div></div>
 </div>
 
-<div class="metrics-row">
-  <div class="metric-box"><div class="big">3 memory types</div><div class="label">semantic, episodic, procedural &mdash; each verified separately</div></div>
-  <div class="metric-box"><div class="big">2 subgraphs</div><div class="label">assessment + notify, composed in one parent graph</div></div>
-  <div class="metric-box"><div class="big">53 tests</div><div class="label">all passing, covering every piece of logic that doesn't need a live LLM call</div></div>
+<div class="callout">
+<strong>Bottom line:</strong> the agent now genuinely remembers employees across separate expenses and program runs. Every capability below was confirmed by running it &mdash; including the dashboard login, tested through an automated headless tool, not read off the button code.
 </div>
 
-<h2>1. What this project is</h2>
-<p>The Week 6 expense agent could pause mid-decision and wait for a human, even across the program being switched off entirely &mdash; but it had no memory beyond one expense. This project adds what Week 6's own documentation named as deliberately left out: memory that survives across every expense an employee has ever submitted, a second independent sub-process composed alongside the first, and (by request, beyond the original scope) receipt-photo reading, a hash-based duplicate check, and a web dashboard with role-based logins.</p>
+<h2>How one expense moves through the system</h2>
+<div class="flow">
+  <div class="pill">START</div>
+  <div class="arrow"></div>
 
-<h2>2. Three kinds of memory, each verified differently</h2>
-<table>
-<tr><th style="width:16%">Type</th><th style="width:40%">What it is</th><th>How it was actually verified</th></tr>
-<tr><td><strong>Semantic</strong></td><td>One evolving note per employee, rewritten in place, never appended</td><td>Submitted two different expenses for the same employee across two separate program runs; confirmed the note afterward genuinely <em>merged</em> both into one coherent sentence, not two notes stapled together</td></tr>
-<tr><td><strong>Episodic</strong></td><td>Specific memorable incidents &mdash; most expenses produce none at all</td><td>Confirmed a routine auto-approved expense produced zero memories, and a flagged/unusual one produced exactly one, in the real pipeline</td></tr>
-<tr><td><strong>Procedural</strong></td><td>A rule a manager writes by hand &mdash; can only push toward review, never away from it</td><td>Added a rule for one employee, confirmed it forced a normally-automatic expense into review, confirmed a <em>different</em> employee was unaffected, then removed the rule and confirmed enforcement genuinely stopped</td></tr>
-</table>
+  <div class="subgraph">
+    <span class="tag">Subgraph 1 &middot; assessment</span>
+    <div class="mini-flow">
+      <span class="chip chip-logic">recall_employee_context</span><span class="chip-arrow">&rarr;</span>
+      <span class="chip chip-llm">extract</span><span class="chip-arrow">&rarr;</span>
+      <span class="chip chip-logic">check_duplicate</span><span class="chip-arrow">&rarr;</span>
+      <span class="chip chip-logic">policy_check</span><span class="chip-arrow">&rarr;</span>
+      <span class="chip chip-logic">check_standing_instructions</span>
+    </div>
+    <div class="branch-note">check_duplicate branches to flag_duplicate instead of policy_check if a match is found &mdash; both rejoin before check_standing_instructions</div>
+  </div>
+  <div class="arrow"></div>
 
-<h2>3. Workflow</h2>
-<div class="diagram">START -> assessment (SUBGRAPH 1)
-              recall_employee_context -> extract -> check_duplicate -> policy_check/flag_duplicate -> check_standing_instructions
-           -> needs_review?
-                 yes -> approval_gate (pauses; shows reviewer the employee's note + any standing-instruction reason)
-                 no  -> (skip straight to record)
-           -> record -> update_employee_memory (updates the note, may record an episode)
-           -> notify (SUBGRAPH 2): compose_message -> deliver_message -> log_delivery
-           -> END</div>
-<p class="footer-note">Regenerated and verified against the real compiled graph objects via <code>print_graph.py</code> &mdash; not a hand-drawn diagram that could drift from the code.</p>
+  <div class="branch-row">
+    <div class="branch-col">
+      <span class="branch-label yes">needs_review</span>
+      <div class="node node-pause"><span class="icon">&#9208;</span><div class="txt"><b>approval_gate</b><span>pauses &middot; shows reviewer the employee's note</span></div></div>
+    </div>
+    <div class="branch-col">
+      <span class="branch-label no">auto-decided</span>
+      <div class="node node-logic"><span class="icon">&#9989;</span><div class="txt"><b>skip straight through</b><span>no human needed</span></div></div>
+    </div>
+  </div>
+  <div class="arrow"></div>
 
-<h2>4. What was added beyond the core memory/subgraph checkpoint</h2>
-<ul>
-  <li><strong>Receipt reading</strong> &mdash; the model reads an uploaded photo or PDF of a receipt directly, no separate text-recognition software. Verified against two realistic fake receipts (an itemized restaurant bill with tax/tip/masked card, and a rideshare trip receipt): correctly picked out the actual total from a busy multi-line document, not just the first dollar figure on the page.</li>
-  <li><strong>Hash-based duplicate detection</strong> &mdash; catches the exact same receipt file re-used, independent of what amount/category was typed alongside it. This came directly from building the dashboard: once photo receipts were possible, the old "same amount+category+day" check alone wasn't enough. Verified: the identical receipt file, re-submitted under a <em>different employee</em> entirely, was still correctly flagged.</li>
-  <li><strong>Preview-before-submit</strong> &mdash; a human sees the AI's extracted amount/category/description and can correct it before anything is recorded. Verified: a manually corrected amount was the value actually saved, not silently overwritten by a second AI pass.</li>
-  <li><strong>Web dashboard with role-based logins</strong> &mdash; verified through Streamlit's own automated headless testing tool, not by reading the button code: manager credentials produce exactly 6 sections, employee credentials produce exactly 1, wrong credentials are rejected outright.</li>
-</ul>
+  <div class="node node-logic"><span class="icon">&#128190;</span><div class="txt"><b>record</b><span>writes the outcome to the ledger</span></div></div>
+  <div class="arrow"></div>
+  <div class="node node-llm"><span class="icon">&#129504;</span><div class="txt"><b>update_employee_memory</b><span>updates the note &middot; may record an episode</span></div></div>
+  <div class="arrow"></div>
+
+  <div class="subgraph">
+    <span class="tag">Subgraph 2 &middot; notify</span>
+    <div class="mini-flow">
+      <span class="chip chip-logic">compose_message</span><span class="chip-arrow">&rarr;</span>
+      <span class="chip chip-logic">deliver_message</span><span class="chip-arrow">&rarr;</span>
+      <span class="chip chip-logic">log_delivery</span>
+    </div>
+  </div>
+  <div class="arrow"></div>
+  <div class="pill">END</div>
+</div>
+<p class="footer-note">Blue = plain logic/SQLite &nbsp;&bull;&nbsp; green = LLM call &nbsp;&bull;&nbsp; amber = pauses for a human. Regenerated and matched against the real compiled graph objects (<code>print_graph.py</code>), not hand-drawn from memory.</p>
+
+<h2>Three kinds of memory</h2>
+<div class="mem-row">
+  <div class="mem-card mem-semantic">
+    <h3>&#128220; Semantic</h3>
+    <p>One evolving note per employee &mdash; rewritten in place, never appended.</p>
+    <div class="proof">Proof: 2 expenses, 2 separate runs &rarr; one note, genuinely merged.</div>
+  </div>
+  <div class="mem-card mem-episodic">
+    <h3>&#128204; Episodic</h3>
+    <p>Specific incidents &mdash; most expenses are routine and remember nothing.</p>
+    <div class="proof">Proof: routine &rarr; 0 memories. Flagged &rarr; exactly 1.</div>
+  </div>
+  <div class="mem-card mem-procedural">
+    <h3>&#128220;&#65039; Procedural</h3>
+    <p>A rule a manager writes by hand &mdash; can only push toward review.</p>
+    <div class="proof">Proof: forces review for 1 employee, no leak to another; removal stops it.</div>
+  </div>
+</div>
+
+<h2>Added beyond the core checkpoint</h2>
+<div class="check-grid">
+  <div class="check-item"><span class="ok">&#10003;</span> Receipt photo/PDF reading &mdash; no OCR library, Claude reads it directly</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Hash-based duplicate check &mdash; catches the same file re-used, any employee</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Preview-before-submit &mdash; a human can correct the AI's extraction first</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Web dashboard, role-based login (manager: 6 tabs / employee: 1)</div>
+</div>
 
 <div class="section-break"></div>
-<h2>5. Policy rules (unchanged from Week 6)</h2>
-<table>
-<tr><th>Category</th><th>Auto-approve under</th><th>Always needs review</th></tr>
-<tr><td>Meals</td><td>$50</td><td>no</td></tr>
-<tr><td>Travel</td><td>$500</td><td>no</td></tr>
-<tr><td>Software</td><td>$200</td><td>no</td></tr>
-<tr><td>Office supplies</td><td>$100</td><td>no</td></tr>
-<tr><td>Client entertainment</td><td>&mdash;</td><td><strong>yes, always</strong></td></tr>
-<tr><td>Other (fallback)</td><td>$25</td><td>no</td></tr>
-</table>
-<p>Memory is context, not authority: neither the semantic note nor episodic memories ever change what the dollar-amount rules above actually decide. Procedural memory (manager rules) is the one deliberate exception, and only in one direction &mdash; it can force a human to look at something, never let something skip review that normally wouldn't.</p>
+<h2>Policy: auto-approve threshold by category</h2>
+<div class="barchart">
+  <div class="bar-row"><div class="bar-cat">Travel</div><div class="bar-track"><div class="bar-fill" style="width:100%; background:#2a78d6;"></div></div><div class="bar-val">$500</div></div>
+  <div class="bar-row"><div class="bar-cat">Software</div><div class="bar-track"><div class="bar-fill" style="width:40%; background:#3987e5;"></div></div><div class="bar-val">$200</div></div>
+  <div class="bar-row"><div class="bar-cat">Office supplies</div><div class="bar-track"><div class="bar-fill" style="width:20%; background:#5598e7;"></div></div><div class="bar-val">$100</div></div>
+  <div class="bar-row"><div class="bar-cat">Meals</div><div class="bar-track"><div class="bar-fill" style="width:10%; background:#86b6ef;"></div></div><div class="bar-val">$50</div></div>
+  <div class="bar-row"><div class="bar-cat">Other</div><div class="bar-track"><div class="bar-fill" style="width:5%; background:#9ec5f4;"></div></div><div class="bar-val">$25</div></div>
+  <div class="bar-row"><div class="bar-cat">Client entertainment</div><div class="bar-track"><div class="bar-fill always"></div></div><div class="bar-val">Always review</div></div>
+</div>
+<p class="footer-note">Memory is context, not authority: no memory type ever raises these limits. Procedural memory is the one exception, and only toward review, never away from it.</p>
 
-<h2>6. Methodology: verify before building, not debug after</h2>
-<div class="callout">
-Nearly every risky assumption in this project &mdash; how a memory library's "existing memory" input should be shaped, whether a routine event really produces zero memories, how a multi-part live-streaming response is structured, whether reading a receipt image works combined with structured output &mdash; was checked with a small, disposable test script <em>before</em> being written into real code, not discovered by shipping something broken and debugging it afterward. Only one real bug was hit live: a pre-existing database file from earlier testing didn't have a newly-added column, since a "create table if missing" instruction doesn't retroactively add a column to a table that already exists. Fixed with an explicit, safely-repeatable migration step.
+<h2>Verified by actually running it</h2>
+<div class="check-grid">
+  <div class="check-item"><span class="ok">&#10003;</span> Semantic note consolidates 2 expenses into 1 coherent sentence across separate runs</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Episodic memory: 0 for routine, exactly 1 for a flagged event, in the real pipeline</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Standing instruction forces review, doesn't leak to other employees, removal works</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Two composed subgraphs match the real compiled graph, node for node</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Receipt reading: correct TOTAL pulled from a busy multi-line document</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Hash dedup catches the same file re-used under a different employee</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Human-corrected amount is what's actually recorded, not silently overwritten</div>
+  <div class="check-item"><span class="ok">&#10003;</span> Dashboard login tested headless: manager=6 tabs, employee=1, wrong creds rejected</div>
+  <div class="check-item"><span class="ok">&#10003;</span> 53 tests passing across db/memory/routing logic</div>
+  <div class="check-item"><span class="ok">&#10003;</span> 1 real bug hit (schema migration), fixed and documented, not hidden</div>
 </div>
 
-<h2>7. What's not done, and why</h2>
-<ul>
-  <li>A guided conversational "chat" tab in the dashboard &mdash; the existing preview-then-confirm form already covers the same capability; a chat interface on top would be presentation polish, not new capability.</li>
-  <li>Editing or deleting an individual episodic memory once recorded &mdash; only manager-written rules can be removed.</li>
-  <li>Real email/message delivery &mdash; the "notify" step currently prints what it would have sent; it's structured so a real integration could slot in without touching anything else.</li>
-  <li>Individual dashboard accounts &mdash; logins are a shared password per role (manager/employee), fine for a local learning project, not for a real deployment.</li>
-  <li>The multi-agent "supervisor" pattern itself, actually built &mdash; deliberately sketched on paper only (see the separate supervisor sketch document), since this project is one self-contained agent and a router only earns its complexity with real specialists to route to.</li>
+<div class="callout note">
+<strong>Methodology:</strong> nearly every risky assumption (memory-library payload shapes, streaming chunk formats, receipt+structured-output combos) was checked with a small throwaway script <em>before</em> being written into real code &mdash; not discovered by shipping something broken.
+</div>
+
+<h2>Not done, on purpose</h2>
+<ul class="notdone-list">
+  <li>Guided chat tab in the dashboard &mdash; the preview-then-confirm form already covers it</li>
+  <li>Editing/deleting an individual episodic memory once recorded</li>
+  <li>Real email/Slack delivery &mdash; <code>notify</code> currently prints what it would send</li>
+  <li>Per-person dashboard accounts &mdash; shared password per role only</li>
+  <li>The supervisor/multi-agent pattern itself, actually built &mdash; sketched on paper only</li>
 </ul>
 
-<h2>8. Recommendation</h2>
-<div class="callout win">
-The memory, dual-subgraph, and receipt-reading capabilities are solid and genuinely verified &mdash; suitable to demo live. Before any real-world use: replace hard-coded policy limits with a configurable source, add real per-person dashboard authentication, and wire up actual notification delivery in place of the current print statement.
+<div class="callout action">
+<strong>Before any real use:</strong> replace hard-coded policy limits with a configurable source, add real per-person authentication, and wire up actual notification delivery.
 </div>
 
 </body>
